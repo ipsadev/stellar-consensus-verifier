@@ -1,10 +1,37 @@
-# Stellar SCP Verification Core
+# Stellar SCP Verification
 
 Answers whether the Stellar network agreed on a ledger.
 
 Given the messages Stellar's validators signed, it checks the signatures, works
 out whether enough validators agreed, and reports the value they settled on. It
 reads bytes and returns answers. No network, no storage, no clock.
+
+This repository holds the library and the two tools built on it, so that
+checking Stellar consensus for yourself needs one checkout:
+
+| Crate | Where | What it is |
+|---|---|---|
+| `stellar-consensus-verifier` | repository root | the `no_std` core: no I/O, no network stack, builds for `wasm32-unknown-unknown` |
+| `scp-exporter` | `crates/exporter` | fetches the evidence for a ledger from the history archives |
+| `scp-verify` | `crates/cli-verifier` | the cli and http service that checks one ledger, step by step |
+
+The tools carry a runtime and an http stack; the core must never reach them.
+`just deps` enforces that, and `just wasm` and `just doc-check` run against the
+core alone.
+
+## Checking a ledger yourself
+
+```sh
+cargo install scp-verify
+scp-verify --help
+```
+
+Or over HTTP, from the published image, which serves on port 8110 as a
+non-root user:
+
+```sh
+docker run --rm -p 8110:8110 ghcr.io/ipsadev/scp-verify:latest
+```
 
 ## What it does
 
@@ -36,8 +63,32 @@ That stays the caller's decision.
 
 ## Dependencies
 
-`ed25519-dalek`, `sha2` and `thiserror`. Nothing else. It builds for
-`wasm32-unknown-unknown`.
+The core depends on `ed25519-dalek`, `sha2` and `thiserror`. Nothing else. It
+builds for `wasm32-unknown-unknown`. The tools add what they need for I/O and
+are never built for that target.
+
+## Releases
+
+Each crate releases on its own, from its own workflow and its own tag:
+
+| Crate | Tag | Workflow |
+|---|---|---|
+| `stellar-consensus-verifier` | `vX.Y.Z` | `release-core.yml` |
+| `scp-exporter` | `scp-exporter-vX.Y.Z` | `release-exporter.yml` |
+| `scp-verify` | `scp-verify-vX.Y.Z` | `release-verify.yml` |
+
+The three carry only what tells them apart — the crate, its manifest, its tag
+prefix and its release notes — and call `release-crate.yml`, which holds the
+gates. Each has a `dry_run` input that runs every gate and publishes nothing.
+
+A tag must match its crate's version, and a version already on crates.io from
+another commit is refused. When several change together, release the core
+first, then `scp-exporter`, then `scp-verify`, so each path dependency resolves
+from crates.io for everyone else.
+
+The `scp-verify` image is published to `ghcr.io/ipsadev/scp-verify`: the commit
+sha on every build, `main` on each push to main, and the version plus `latest`
+on an `scp-verify-v*` tag.
 
 ## License
 

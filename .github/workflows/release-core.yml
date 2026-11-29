@@ -1,0 +1,37 @@
+name: release core
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "tag to release (e.g. v2.3.0); leave empty with dry_run to rehearse the branch this runs from"
+        required: false
+        default: ""
+        type: string
+      dry_run:
+        description: "run every gate but do not publish"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-core-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    uses: ./.github/workflows/release-crate.yml
+    with:
+      crate: stellar-consensus-verifier
+      manifest: Cargo.toml
+      prefix: v
+      installable: false
+      blurb: "Stellar SCP consensus verification: the no_std core, with no I/O and no network stack."
+      tag: ${{ github.event_name == 'push' && github.ref_name || github.event.inputs.tag }}
+      dry_run: ${{ github.event.inputs.dry_run == 'true' }}
+    secrets: inherit
