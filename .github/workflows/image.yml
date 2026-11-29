@@ -3,13 +3,6 @@ name: image
 on:
   push:
     branches: [main]
-    paths:
-      - "src/**"
-      - "crates/**"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "rust-toolchain.toml"
-      - ".github/workflows/image.yml"
     tags: ["scp-verify-v*"]
   workflow_dispatch:
 
