@@ -1,11 +1,11 @@
 [package]
 name = "scp-exporter"
 version = "0.1.0"
-edition = "2021"
-rust-version = "1.81.0"
-license = "Apache-2.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
 description = "Fetches Stellar SCP consensus evidence from history archives"
-repository = "https://github.com/ipsadev/ipsa-tooling"
 
 [dependencies]
 flate2 = "1"

@@ -6,6 +6,7 @@ RUN apt-get update \
 
 WORKDIR /src
 COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
+COPY src ./src
 COPY crates ./crates
 
 RUN cargo build --locked --release -p scp-verify --bin scp-verify

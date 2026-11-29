@@ -1,31 +1,49 @@
-name: release
+name: release a crate
 
 on:
-  push:
-    tags: ["v*"]
-  workflow_dispatch:
+  workflow_call:
     inputs:
-      tag:
-        description: "tag to release (e.g. v0.3.0); leave empty with dry_run to rehearse the branch this runs from"
-        required: false
-        default: ""
+      crate:
+        description: "the crate to release, as cargo names it"
+        required: true
         type: string
-      dry_run:
-        description: "run every gate but do not publish"
+      manifest:
+        description: "the crate's manifest, relative to the workspace root"
+        required: true
+        type: string
+      prefix:
+        description: "the tag prefix this crate releases under"
+        required: true
+        type: string
+      blurb:
+        description: "the opening line of the release notes"
+        required: true
+        type: string
+      tag:
+        description: "the tag being released; empty rehearses the version in the manifest"
         required: false
-        default: false
+        type: string
+        default: ""
+      installable:
+        description: "whether the notes carry a cargo install line"
+        required: false
         type: boolean
+        default: false
+      dry_run:
+        description: "run every gate but publish nothing"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
-concurrency:
-  group: release-${{ github.event.inputs.tag || github.ref_name }}
-  cancel-in-progress: false
-
 env:
   CARGO_TERM_COLOR: always
-  TAG: ${{ github.event_name == 'push' && github.ref_name || github.event.inputs.tag }}
+  CRATE: ${{ inputs.crate }}
+  MANIFEST: ${{ inputs.manifest }}
+  PREFIX: ${{ inputs.prefix }}
+  TAG: ${{ inputs.tag }}
 
 jobs:
   release:
@@ -38,28 +56,43 @@ jobs:
       - name: checkout
         uses: actions/checkout@v4
         with:
-          ref: ${{ env.TAG || github.ref }}
+          ref: ${{ inputs.tag || github.ref }}
           fetch-depth: 0
+
+      - name: setup rust
+        uses: dtolnay/rust-toolchain@1.91.1
+        with:
+          components: rustfmt, clippy
+          targets: wasm32-unknown-unknown
+
+      - name: setup rust nightly for the fmt-check imports options
+        uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: rustfmt
 
       - name: the tag must match the crate version
         env:
-          DRY_RUN: ${{ github.event.inputs.dry_run }}
+          DRY_RUN: ${{ inputs.dry_run }}
         run: |
-          version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
-          crate="$(sed -n 's/^name = "\(.*\)"/\1/p' Cargo.toml | head -1)"
-          echo "CRATE=$crate" >> "$GITHUB_ENV"
+          version="$(cargo metadata --no-deps --format-version 1 \
+            | jq -r --arg crate "$CRATE" '.packages[] | select(.name == $crate) | .version')"
+          if [ -z "$version" ]; then
+            echo "::error::$CRATE is not a member of this workspace"
+            exit 1
+          fi
+
           if [ -z "$TAG" ]; then
             if [ "$DRY_RUN" != "true" ]; then
               echo "::error::a release needs a tag; to rehearse without one, run with dry_run"
               exit 1
             fi
-            echo "TAG=v$version" >> "$GITHUB_ENV"
-            echo "::notice::rehearsing v$version from $GITHUB_REF_NAME, no tag needed"
-          elif [ "$TAG" != "v$version" ]; then
-            echo "::error::tag $TAG does not match Cargo.toml version $version"
+            echo "TAG=$PREFIX$version" >> "$GITHUB_ENV"
+            echo "::notice::rehearsing $CRATE $PREFIX$version from $GITHUB_REF_NAME, no tag needed"
+          elif [ "$TAG" != "$PREFIX$version" ]; then
+            echo "::error::tag $TAG does not match $MANIFEST version $version"
             exit 1
           else
-            echo "tag $TAG matches crate version $version"
+            echo "tag $TAG matches $CRATE version $version"
           fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
 
@@ -91,17 +124,6 @@ jobs:
           echo "PUBLISHED=true" >> "$GITHUB_ENV"
           echo "::notice::$CRATE $VERSION is already published from this commit; announcing it without publishing again"
 
-      - name: setup rust
-        uses: dtolnay/rust-toolchain@1.91.1
-        with:
-          components: rustfmt, clippy
-          targets: wasm32-unknown-unknown
-
-      - name: setup rust nightly for the fmt-check imports options
-        uses: dtolnay/rust-toolchain@nightly
-        with:
-          components: rustfmt
-
       - name: cache cargo
         uses: Swatinem/rust-cache@v2
 
@@ -123,32 +145,37 @@ jobs:
         run: just ci
 
       - name: package, and compile what crates.io would receive
-        run: just package
+        run: just package "$CRATE"
 
       - name: publish, for real this time
-        if: ${{ github.event.inputs.dry_run != 'true' && env.PUBLISHED != 'true' }}
+        if: ${{ !inputs.dry_run && env.PUBLISHED != 'true' }}
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
-        run: cargo publish --locked
+        run: cargo publish --locked --package "$CRATE"
 
       - name: say what a dry run skipped
-        if: ${{ github.event.inputs.dry_run == 'true' }}
+        if: ${{ inputs.dry_run }}
         run: echo "::notice::dry run - every gate passed, nothing was published"
 
       - name: announce the release
-        if: ${{ github.event.inputs.dry_run != 'true' }}
+        if: ${{ !inputs.dry_run }}
         env:
           GH_TOKEN: ${{ github.token }}
+          BLURB: ${{ inputs.blurb }}
+          INSTALLABLE: ${{ inputs.installable }}
         run: |
           {
-            printf 'Stellar SCP consensus verification, %s.\n\n' "$TAG"
+            printf '%s\n\n' "$BLURB"
             printf '```toml\n'
             printf '%s = "%s"\n' "$CRATE" "$VERSION"
             printf '```\n\n'
+            if [ "$INSTALLABLE" = "true" ]; then
+              printf '```sh\ncargo install %s\n```\n\n' "$CRATE"
+            fi
             printf -- '- [crates.io](https://crates.io/crates/%s/%s)\n' "$CRATE" "$VERSION"
             printf -- '- [docs.rs](https://docs.rs/%s/%s)\n\n' "$CRATE" "$VERSION"
-            printf 'Published from %s after `just ci`: fmt, clippy, the test suite, the '  "$TAG"
-            printf '`wasm32-unknown-unknown` build the contract needs, and `cargo audit`.\n'
+            printf 'Published from %s after `just ci`: fmt, clippy, the workspace test suite, the ' "$TAG"
+            printf 'core-only `wasm32-unknown-unknown` build and dependency guard, and `cargo audit`.\n'
           } > /tmp/notes.md
 
           if gh release view "$TAG" >/dev/null 2>&1; then

@@ -1,11 +1,11 @@
 [package]
 name = "scp-verify"
 version = "0.1.3"
-edition = "2021"
-rust-version = "1.81.0"
-license = "Apache-2.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
 description = "Independently verify Stellar SCP consensus for a single ledger, step by step"
-repository = "https://github.com/ipsadev/ipsa-tooling"
 
 [lib]
 name = "scp_verify"
@@ -23,8 +23,8 @@ serve = ["io", "dep:axum"]
 io = ["dep:tokio", "dep:futures"]
 
 [dependencies]
-scp-exporter = { path = "../scp-exporter", version = "0.1.0" }
-stellar-consensus-verifier = "2.3.0"
+scp-exporter = { path = "../exporter", version = "0.1.0" }
+stellar-consensus-verifier = { path = "../..", version = "2.3.0" }
 clap = { version = "4.5", features = ["derive"], optional = true }
 axum = { version = "0.8", optional = true }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time"], optional = true }
@@ -40,7 +40,7 @@ thiserror = "1"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
-scp-exporter = { path = "../scp-exporter", version = "0.1.0" }
+scp-exporter = { path = "../exporter", version = "0.1.0" }
 
 [lints.rust]
 unsafe_code = "forbid"
