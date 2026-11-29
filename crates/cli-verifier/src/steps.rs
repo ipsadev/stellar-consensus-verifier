@@ -2,7 +2,6 @@ use std::collections::BTreeMap;
 
 use ed25519_dalek::VerifyingKey;
 use sha2::{Digest, Sha256};
-
 use stellar_consensus_verifier::{
     error::ScpError,
     primitives::{

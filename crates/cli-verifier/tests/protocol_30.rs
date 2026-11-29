@@ -1,7 +1,9 @@
 use std::path::PathBuf;
 
-use scp_verify::fixture::{unhex, Fixture};
-use scp_verify::steps::{self, QuorumConfig};
+use scp_verify::{
+    fixture::{unhex, Fixture},
+    steps::{self, QuorumConfig},
+};
 
 fn fixture() -> Fixture {
     let path: PathBuf = [

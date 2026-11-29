@@ -3,9 +3,8 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use serde::{Deserialize, Serialize};
-
 use scp_exporter::{archive, network::Network};
+use serde::{Deserialize, Serialize};
 
 use crate::{
     error::{Error, Result},

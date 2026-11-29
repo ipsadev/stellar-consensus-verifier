@@ -1,5 +1,4 @@
-use std::io::IsTerminal;
-use std::sync::OnceLock;
+use std::{io::IsTerminal, sync::OnceLock};
 
 fn tty() -> bool {
     static TTY: OnceLock<bool> = OnceLock::new();

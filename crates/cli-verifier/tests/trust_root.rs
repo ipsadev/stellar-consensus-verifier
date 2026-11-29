@@ -1,6 +1,8 @@
 use scp_exporter::network::Network;
-use scp_verify::api::{self, Options, Request};
-use scp_verify::error::Error;
+use scp_verify::{
+    api::{self, Options, Request},
+    error::Error,
+};
 
 fn request(network: Option<&str>) -> Request {
     Request {

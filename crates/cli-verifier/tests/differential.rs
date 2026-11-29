@@ -5,7 +5,6 @@ use stellar_consensus_verifier::primitives::{
     scp::{envelope::Envelope, quorum::QuorumSet},
     stellar::header::LedgerHeader,
 };
-
 use stellar_xdr::{Limited, Limits, ReadXdr};
 
 fn fixture(name: &str) -> Fixture {

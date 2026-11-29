@@ -1,8 +1,12 @@
-use scp_exporter::archive;
-use scp_exporter::history::{self, ArchivedEnvelope, ScpHistoryEntry};
-use scp_exporter::network::Network;
-use scp_verify::error::Error;
-use scp_verify::sweep::{merge_slot, sweep, Options, Outcome};
+use scp_exporter::{
+    archive,
+    history::{self, ArchivedEnvelope, ScpHistoryEntry},
+    network::Network,
+};
+use scp_verify::{
+    error::Error,
+    sweep::{merge_slot, sweep, Options, Outcome},
+};
 
 const CHECKPOINT: u32 = 4_290_047;
 const FIRST: u32 = 4_289_984;

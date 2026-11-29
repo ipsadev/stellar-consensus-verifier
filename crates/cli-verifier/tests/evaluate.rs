@@ -1,9 +1,11 @@
 use std::path::Path;
 
-use scp_verify::error::Verdict;
-use scp_verify::evaluate::{apply_mutation, core_must_reject, evaluate, NextSlot, MUTATIONS};
-use scp_verify::fixture::Fixture;
-use scp_verify::steps::{HeaderInput, QuorumConfig};
+use scp_verify::{
+    error::Verdict,
+    evaluate::{apply_mutation, core_must_reject, evaluate, NextSlot, MUTATIONS},
+    fixture::Fixture,
+    steps::{HeaderInput, QuorumConfig},
+};
 use stellar_consensus_verifier::primitives::stellar::header::LedgerHeader;
 
 fn load() -> (HeaderInput, QuorumConfig, Vec<Vec<u8>>, Vec<u8>) {

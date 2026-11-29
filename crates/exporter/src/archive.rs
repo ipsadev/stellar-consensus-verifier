@@ -1,8 +1,4 @@
-use std::io::Read;
-use std::path::PathBuf;
-use std::time::Duration;
-
-use std::sync::OnceLock;
+use std::{io::Read, path::PathBuf, sync::OnceLock, time::Duration};
 
 use flate2::read::GzDecoder;
 

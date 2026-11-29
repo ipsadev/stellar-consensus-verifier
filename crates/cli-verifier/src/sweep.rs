@@ -1,19 +1,18 @@
 use std::{collections::BTreeMap, io::Write, path::PathBuf};
 
-use sha2::{Digest, Sha256};
-
 use scp_exporter::{
     archive::{self, checkpoint_for, next_checkpoint, CHECKPOINT_FREQUENCY},
     history::{self, ArchivedEnvelope, HeaderHistoryEntry, ScpHistoryEntry},
     network::Network,
 };
+use sha2::{Digest, Sha256};
+use stellar_consensus_verifier::primitives::scp::envelope::Envelope;
 
 use crate::{
     error::{Error, Result, Verdict, VerifyError},
     report,
     steps::{self, HeaderInput, QuorumConfig},
 };
-use stellar_consensus_verifier::primitives::scp::envelope::Envelope;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Outcome {

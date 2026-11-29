@@ -1,9 +1,11 @@
 use std::path::PathBuf;
 
-use scp_verify::error::VerifyError;
-use scp_verify::fixture::Fixture;
-use scp_verify::negative::{self, Outcome};
-use scp_verify::steps::{self, QuorumConfig};
+use scp_verify::{
+    error::VerifyError,
+    fixture::Fixture,
+    negative::{self, Outcome},
+    steps::{self, QuorumConfig},
+};
 
 fn fixture(name: &str) -> Fixture {
     let path: PathBuf = [env!("CARGO_MANIFEST_DIR"), "tests", "fixtures", name]

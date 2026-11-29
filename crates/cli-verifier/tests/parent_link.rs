@@ -1,5 +1,4 @@
-use scp_verify::steps;
-use scp_verify::sweep::Checkpoint;
+use scp_verify::{steps, sweep::Checkpoint};
 
 fn checkpoint_with(headers: &[(u32, Vec<u8>)]) -> Checkpoint {
     let mut cp = Checkpoint::default();

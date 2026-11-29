@@ -1,5 +1,4 @@
-use std::sync::Arc;
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 
 use axum::{
     extract::{DefaultBodyLimit, State},
@@ -14,10 +13,9 @@ use axum::{
     routing::{get, post},
     Json, Router,
 };
+use scp_exporter::network::Network;
 use serde_json::json;
 use tokio::sync::Semaphore;
-
-use scp_exporter::network::Network;
 
 use crate::{
     api,

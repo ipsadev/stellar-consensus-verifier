@@ -1,8 +1,7 @@
 use std::collections::BTreeMap;
 
-use sha2::{Digest, Sha256};
-
 use scp_exporter::{archive, history, network::Network};
+use sha2::{Digest, Sha256};
 
 use crate::{
     error::{Error, Result},
