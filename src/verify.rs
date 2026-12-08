@@ -68,12 +68,17 @@ impl ConfirmedValue {
     }
 }
 
-/// The fewest top-level orgs a pinned trust root may name.
+/// The fewest top-level entries a pinned trust root may name.
 ///
-/// A root below this does not distribute trust at all: one org decides every
-/// slot on its own, and if it equivocates nothing stops it. `min_orgs` raises
-/// this floor for a given network; it can never lower it.
-pub const MIN_TRUST_ROOT_ORGS: usize = 2;
+/// Below this a root does not distribute trust at all, so every client of this
+/// crate inherits the floor whatever it asks for: `min_entries` may raise it and
+/// [`ScpError::TrustRootFloorTooLow`] refuses anything lower. Three lets the
+/// testnet tier-one root through; mainnet's is seven.
+///
+/// An entry is a bare validator or a nested set, counted the same way. Which
+/// entries are run by the same operator is beyond what this crate can see, so
+/// grouping nodes by operator before pinning them is the caller's job.
+pub const MIN_TRUST_ROOT_ENTRIES: usize = 3;
 
 /// The validators you trust, pinned by fingerprint.
 ///
@@ -84,12 +89,12 @@ pub const MIN_TRUST_ROOT_ORGS: usize = 2;
 /// cannot reach the verifier by accident. On top of stellar-core's own sanity
 /// (a strict majority at every level, which only makes two slices intersect) it
 /// holds a trust-root floor: the top level needs at least a two-thirds
-/// threshold over its orgs, so quorums intersect in an honest org, and at least
-/// [`MIN_TRUST_ROOT_ORGS`] of them, raised to `min_orgs` when the caller asks
-/// for more, so the trust is actually distributed. A 1-of-1 or a single-org
-/// root is refused whatever `min_orgs` says. The floor is top-level because an
-/// org is the unit of Byzantine fault; its internal threshold stays its own
-/// business. See `SECURITY.md`.
+/// threshold over its entries, which makes two quorums share `2t - n` of them,
+/// and at least [`MIN_TRUST_ROOT_ENTRIES`] entries, raised by `min_entries`
+/// when the caller asks for more. A floor below the minimum is refused rather
+/// than quietly raised, so a 1-of-1 root cannot be pinned whatever the caller
+/// passes. The floor is top-level because an operator's internal threshold is
+/// its own business. See `SECURITY.md`.
 #[derive(Clone, Debug)]
 pub struct TrustRoot {
     quorum_set: QuorumSet,
@@ -100,8 +105,15 @@ impl TrustRoot {
     pub fn from_pinned(
         quorum_set_xdr: &[u8],
         expected_fingerprint: &[u8; 32],
-        min_orgs: usize,
+        min_entries: usize,
     ) -> Result<Self> {
+        if min_entries < MIN_TRUST_ROOT_ENTRIES {
+            return Err(ScpError::TrustRootFloorTooLow {
+                asked: min_entries,
+                least: MIN_TRUST_ROOT_ENTRIES,
+            });
+        }
+
         let fingerprint = QuorumSet::hash(quorum_set_xdr);
 
         if &fingerprint != expected_fingerprint {
@@ -112,19 +124,20 @@ impl TrustRoot {
 
         quorum_set.check_sane(true)?;
 
-        let orgs = quorum_set.top_level_orgs();
+        let entries = quorum_set.top_level_entries();
 
         if !quorum_set.top_level_meets_two_thirds() {
             return Err(ScpError::TrustRootThresholdBelowTwoThirds {
                 threshold: quorum_set.threshold,
-                entries: orgs,
+                entries,
             });
         }
 
-        let need = min_orgs.max(MIN_TRUST_ROOT_ORGS);
-
-        if orgs < need {
-            return Err(ScpError::TrustRootTooFewOrgs { have: orgs, need });
+        if entries < min_entries {
+            return Err(ScpError::TrustRootTooFewEntries {
+                have: entries,
+                need: min_entries,
+            });
         }
 
         Ok(Self {

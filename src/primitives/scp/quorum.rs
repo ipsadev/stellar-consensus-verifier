@@ -142,21 +142,24 @@ impl QuorumSet {
 
     /// The entries you count as orgs at the top level: a bare validator or a
     /// nested group each count as one.
-    pub fn top_level_orgs(&self) -> usize {
+    pub fn top_level_entries(&self) -> usize {
         self.validators.len() + self.inner_sets.len()
     }
 
     /// Whether the top-level threshold is at least two thirds of its entries.
     ///
-    /// `check_sane` demands a strict majority, which only makes quorums
-    /// intersect; two thirds is what makes them intersect in an honest org, the
-    /// BFT safety bound for a set you pin as a trust root. It is checked at the
-    /// top level only, where the entries are the orgs you trust: an org is the
-    /// unit of Byzantine fault, so its internal threshold is its own business,
-    /// and real tier-1 roots run orgs below two thirds internally. See
+    /// `check_sane` demands a strict majority, which only makes two quorums
+    /// share one entry. Two thirds raises that overlap: two quorums of a
+    /// `t`-of-`n` set share `2t - n` entries, so the set survives `2t - n - 1`
+    /// Byzantine entries. `2-of-3` shares one and survives none; `5-of-7`
+    /// shares three and survives two.
+    ///
+    /// It is checked at the top level only, because the entries there are the
+    /// operators you trust and an operator's internal threshold is its own
+    /// business. Real tier-1 roots run entries below two thirds internally. See
     /// `SECURITY.md`.
     pub fn top_level_meets_two_thirds(&self) -> bool {
-        (self.threshold as usize) * 3 >= self.top_level_orgs() * 2
+        u64::from(self.threshold) * 3 >= self.top_level_entries() as u64 * 2
     }
 
     /// Hashes a quorum set, so a validator's claim about which one it runs can be

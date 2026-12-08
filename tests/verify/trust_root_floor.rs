@@ -1,6 +1,9 @@
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
-use stellar_consensus_verifier::{error::ScpError, verify::TrustRoot};
+use stellar_consensus_verifier::{
+    error::ScpError,
+    verify::{TrustRoot, MIN_TRUST_ROOT_ENTRIES},
+};
 
 #[derive(Deserialize)]
 struct Archived {
@@ -53,8 +56,38 @@ fn pin(xdr: &[u8]) -> [u8; 32] {
     Sha256::digest(xdr).into()
 }
 
-fn pinned(xdr: &[u8], min_orgs: usize) -> Result<TrustRoot, ScpError> {
-    TrustRoot::from_pinned(xdr, &pin(xdr), min_orgs)
+fn pinned(xdr: &[u8], min_entries: usize) -> Result<TrustRoot, ScpError> {
+    TrustRoot::from_pinned(xdr, &pin(xdr), min_entries)
+}
+
+#[test]
+fn a_floor_below_the_minimum_is_refused() {
+    let xdr = qset_xdr(2, &[node(1), node(2), node(3)], &[]);
+
+    for asked in [0, 1, 2] {
+        assert_eq!(
+            pinned(&xdr, asked).unwrap_err(),
+            ScpError::TrustRootFloorTooLow {
+                asked,
+                least: MIN_TRUST_ROOT_ENTRIES,
+            },
+            "a caller cannot ask for a floor below the one the crate enforces"
+        );
+    }
+}
+
+#[test]
+fn the_floor_argument_is_checked_before_the_fingerprint() {
+    let xdr = qset_xdr(2, &[node(1), node(2), node(3)], &[]);
+
+    assert_eq!(
+        TrustRoot::from_pinned(&xdr, &[0u8; 32], 1).unwrap_err(),
+        ScpError::TrustRootFloorTooLow {
+            asked: 1,
+            least: MIN_TRUST_ROOT_ENTRIES,
+        },
+        "the caller's own argument is rejected before any work on the root"
+    );
 }
 
 #[test]
@@ -62,42 +95,20 @@ fn a_one_of_one_root_is_refused() {
     let xdr = qset_xdr(1, &[node(1)], &[]);
 
     assert_eq!(
-        pinned(&xdr, 2).unwrap_err(),
-        ScpError::TrustRootTooFewOrgs { have: 1, need: 2 },
+        pinned(&xdr, MIN_TRUST_ROOT_ENTRIES).unwrap_err(),
+        ScpError::TrustRootTooFewEntries { have: 1, need: 3 },
         "a single-validator root is not a distributed trust root"
     );
 }
 
 #[test]
-fn a_one_of_one_root_is_refused_even_when_min_orgs_is_one() {
-    let xdr = qset_xdr(1, &[node(1)], &[]);
-
-    assert_eq!(
-        pinned(&xdr, 1).unwrap_err(),
-        ScpError::TrustRootTooFewOrgs { have: 1, need: 2 },
-        "a caller asking for a single org cannot lower the floor"
-    );
-}
-
-#[test]
-fn a_one_of_one_root_is_refused_even_when_min_orgs_is_zero() {
-    let xdr = qset_xdr(1, &[node(1)], &[]);
-
-    assert_eq!(
-        pinned(&xdr, 0).unwrap_err(),
-        ScpError::TrustRootTooFewOrgs { have: 1, need: 2 },
-        "a caller asking for no floor cannot switch it off"
-    );
-}
-
-#[test]
-fn a_two_of_three_root_is_refused_below_the_required_org_count() {
+fn a_three_entry_root_is_refused_below_a_higher_floor() {
     let xdr = qset_xdr(2, &[node(1), node(2), node(3)], &[]);
 
     assert_eq!(
         pinned(&xdr, 4).unwrap_err(),
-        ScpError::TrustRootTooFewOrgs { have: 3, need: 4 },
-        "three orgs is below a caller that demands four"
+        ScpError::TrustRootTooFewEntries { have: 3, need: 4 },
+        "three entries is below a caller that demands four"
     );
 }
 
@@ -107,12 +118,62 @@ fn a_top_level_threshold_below_two_thirds_is_refused() {
     let xdr = qset_xdr(3, &validators, &[]);
 
     assert_eq!(
-        pinned(&xdr, 2).unwrap_err(),
+        pinned(&xdr, MIN_TRUST_ROOT_ENTRIES).unwrap_err(),
         ScpError::TrustRootThresholdBelowTwoThirds {
             threshold: 3,
             entries: 5,
         },
         "three of five is a strict majority but below two thirds"
+    );
+}
+
+#[test]
+fn the_two_thirds_boundary_is_exact() {
+    let three = qset_xdr(2, &[node(1), node(2), node(3)], &[]);
+
+    pinned(&three, MIN_TRUST_ROOT_ENTRIES).expect("two of three is exactly two thirds");
+
+    let six = [node(1), node(2), node(3), node(4), node(5), node(6)];
+    let four_of_six = qset_xdr(4, &six, &[]);
+
+    pinned(&four_of_six, MIN_TRUST_ROOT_ENTRIES).expect("four of six is exactly two thirds");
+
+    let five = [node(1), node(2), node(3), node(4), node(5)];
+    let three_of_five = qset_xdr(3, &five, &[]);
+
+    assert_eq!(
+        pinned(&three_of_five, MIN_TRUST_ROOT_ENTRIES).unwrap_err(),
+        ScpError::TrustRootThresholdBelowTwoThirds {
+            threshold: 3,
+            entries: 5,
+        },
+        "three of five falls one short of two thirds"
+    );
+}
+
+#[test]
+fn the_threshold_is_checked_before_the_entry_count() {
+    let validators = [node(1), node(2), node(3), node(4), node(5)];
+    let xdr = qset_xdr(3, &validators, &[]);
+
+    assert_eq!(
+        pinned(&xdr, 7).unwrap_err(),
+        ScpError::TrustRootThresholdBelowTwoThirds {
+            threshold: 3,
+            entries: 5,
+        },
+        "a root failing both checks reports the threshold, not the count"
+    );
+}
+
+#[test]
+fn the_fingerprint_is_checked_before_the_root() {
+    let xdr = qset_xdr(1, &[node(1)], &[]);
+
+    assert_eq!(
+        TrustRoot::from_pinned(&xdr, &[0u8; 32], MIN_TRUST_ROOT_ENTRIES).unwrap_err(),
+        ScpError::TrustRootFingerprintMismatch,
+        "a wrong fingerprint is refused before the floor is reached"
     );
 }
 
@@ -128,11 +189,11 @@ fn the_testnet_tier_one_root_passes() {
 
     let xdr = unhex(&testnet.xdr);
 
-    pinned(&xdr, 3).expect("the testnet 2-of-3 tier-1 root passes with a three-org floor");
+    pinned(&xdr, 3).expect("the testnet 2-of-3 tier-one root passes a three-entry floor");
 }
 
 #[test]
-fn the_mainnet_tier_one_root_passes_despite_a_sub_two_thirds_org() {
+fn the_mainnet_five_of_seven_root_passes_despite_a_sub_two_thirds_entry() {
     let mainnet = fixture()
         .quorum_sets
         .into_iter()
@@ -141,18 +202,20 @@ fn the_mainnet_tier_one_root_passes_despite_a_sub_two_thirds_org() {
 
     let xdr = unhex(&mainnet.xdr);
 
-    pinned(&xdr, 4).expect(
-        "the mainnet 5-of-7 root passes: an org that is internally 3-of-5 does not sink it",
+    pinned(&xdr, 7).expect(
+        "the mainnet 5-of-7 root passes a seven-entry floor: an entry that is internally 3-of-5 does not sink it",
     );
 }
 
 #[test]
-fn the_fingerprint_is_checked_before_the_floor() {
-    let xdr = qset_xdr(1, &[node(1)], &[]);
+fn the_mainnet_seven_of_ten_root_passes() {
+    let mainnet = fixture()
+        .quorum_sets
+        .into_iter()
+        .find(|q| q.network == "live" && q.threshold == 7 && q.inner_sets == 10)
+        .expect("a mainnet 7-of-10 root");
 
-    assert_eq!(
-        TrustRoot::from_pinned(&xdr, &[0u8; 32], 2).unwrap_err(),
-        ScpError::TrustRootFingerprintMismatch,
-        "a wrong fingerprint is refused before the floor is reached"
-    );
+    let xdr = unhex(&mainnet.xdr);
+
+    pinned(&xdr, 7).expect("the mainnet 7-of-10 root passes a seven-entry floor");
 }

@@ -43,12 +43,16 @@ pub enum ScpError {
     NetworkMismatch,
     #[error("the quorum set does not match the pinned trust-root fingerprint")]
     TrustRootFingerprintMismatch,
-    #[error("a quorum set in the pinned trust root requires {threshold} of {entries}, below the two-thirds floor")]
+    #[error(
+        "the trust root's top level requires {threshold} of {entries}, below the two-thirds floor"
+    )]
     TrustRootThresholdBelowTwoThirds { threshold: u32, entries: usize },
     #[error(
-        "the pinned trust root names {have} top-level orgs, below the required minimum of {need}"
+        "the pinned trust root names {have} top-level entries, below the required minimum of {need}"
     )]
-    TrustRootTooFewOrgs { have: usize, need: usize },
+    TrustRootTooFewEntries { have: usize, need: usize },
+    #[error("a trust-root floor of {asked} is below the minimum this crate enforces, {least}")]
+    TrustRootFloorTooLow { asked: usize, least: usize },
     #[error("input too large: {what} exceeds the limit of {limit}")]
     InputTooLarge { what: &'static str, limit: usize },
     #[error("the EXTERNALIZE commit ballot has an empty value")]
