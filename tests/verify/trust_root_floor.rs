@@ -69,6 +69,28 @@ fn a_one_of_one_root_is_refused() {
 }
 
 #[test]
+fn a_one_of_one_root_is_refused_even_when_min_orgs_is_one() {
+    let xdr = qset_xdr(1, &[node(1)], &[]);
+
+    assert_eq!(
+        pinned(&xdr, 1).unwrap_err(),
+        ScpError::TrustRootTooFewOrgs { have: 1, need: 2 },
+        "a caller asking for a single org cannot lower the floor"
+    );
+}
+
+#[test]
+fn a_one_of_one_root_is_refused_even_when_min_orgs_is_zero() {
+    let xdr = qset_xdr(1, &[node(1)], &[]);
+
+    assert_eq!(
+        pinned(&xdr, 0).unwrap_err(),
+        ScpError::TrustRootTooFewOrgs { have: 1, need: 2 },
+        "a caller asking for no floor cannot switch it off"
+    );
+}
+
+#[test]
 fn a_two_of_three_root_is_refused_below_the_required_org_count() {
     let xdr = qset_xdr(2, &[node(1), node(2), node(3)], &[]);
 
@@ -85,7 +107,7 @@ fn a_top_level_threshold_below_two_thirds_is_refused() {
     let xdr = qset_xdr(3, &validators, &[]);
 
     assert_eq!(
-        pinned(&xdr, 1).unwrap_err(),
+        pinned(&xdr, 2).unwrap_err(),
         ScpError::TrustRootThresholdBelowTwoThirds {
             threshold: 3,
             entries: 5,

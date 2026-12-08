@@ -68,6 +68,13 @@ impl ConfirmedValue {
     }
 }
 
+/// The fewest top-level orgs a pinned trust root may name.
+///
+/// A root below this does not distribute trust at all: one org decides every
+/// slot on its own, and if it equivocates nothing stops it. `min_orgs` raises
+/// this floor for a given network; it can never lower it.
+pub const MIN_TRUST_ROOT_ORGS: usize = 2;
+
 /// The validators you trust, pinned by fingerprint.
 ///
 /// Taking a quorum set straight from the evidence is the classic mistake: the
@@ -78,10 +85,11 @@ impl ConfirmedValue {
 /// (a strict majority at every level, which only makes two slices intersect) it
 /// holds a trust-root floor: the top level needs at least a two-thirds
 /// threshold over its orgs, so quorums intersect in an honest org, and at least
-/// `min_orgs` of them, so the trust is actually distributed. A 1-of-1 or a
-/// single-org root is refused. The floor is top-level because an org is the unit
-/// of Byzantine fault; its internal threshold stays its own business. See
-/// `SECURITY.md`.
+/// [`MIN_TRUST_ROOT_ORGS`] of them, raised to `min_orgs` when the caller asks
+/// for more, so the trust is actually distributed. A 1-of-1 or a single-org
+/// root is refused whatever `min_orgs` says. The floor is top-level because an
+/// org is the unit of Byzantine fault; its internal threshold stays its own
+/// business. See `SECURITY.md`.
 #[derive(Clone, Debug)]
 pub struct TrustRoot {
     quorum_set: QuorumSet,
@@ -113,11 +121,10 @@ impl TrustRoot {
             });
         }
 
-        if orgs < min_orgs {
-            return Err(ScpError::TrustRootTooFewOrgs {
-                have: orgs,
-                need: min_orgs,
-            });
+        let need = min_orgs.max(MIN_TRUST_ROOT_ORGS);
+
+        if orgs < need {
+            return Err(ScpError::TrustRootTooFewOrgs { have: orgs, need });
         }
 
         Ok(Self {
