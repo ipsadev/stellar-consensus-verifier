@@ -1,14 +1,25 @@
-[package]
-name = "stellar-consensus-verifier"
-version = "3.0.0"
+[workspace]
+members = ["crates/exporter", "crates/cli-verifier"]
+exclude = ["fuzz", "core-oracle"]
+resolver = "2"
+
+[workspace.package]
 edition = "2021"
 rust-version = "1.81.0"
 license = "Apache-2.0"
-description = "Stellar SCP consensus verification, with no I/O and no network stack"
 repository = "https://github.com/ipsadev/stellar-consensus-verifier"
+
+[package]
+name = "stellar-consensus-verifier"
+version = "2.3.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Stellar SCP consensus verification, with no I/O and no network stack"
 keywords = ["stellar", "scp", "consensus", "light-client", "verification"]
 categories = ["cryptography", "no-std"]
-exclude = ["core-oracle/", "fuzz/"]
+exclude = ["core-oracle/", "fuzz/", "crates/"]
 
 [lib]
 name = "stellar_consensus_verifier"
