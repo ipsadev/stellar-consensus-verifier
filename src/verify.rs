@@ -73,7 +73,8 @@ impl ConfirmedValue {
 /// Below this a root does not distribute trust at all, so every client of this
 /// crate inherits the floor whatever it asks for: `min_entries` may raise it and
 /// [`ScpError::TrustRootFloorTooLow`] refuses anything lower. Three lets the
-/// testnet tier-one root through; mainnet's is seven.
+/// testnet tier-one root through; mainnet's tier-one roots run seven to ten
+/// entries, depending on the root.
 ///
 /// An entry is a bare validator or a nested set, counted the same way. Which
 /// entries are run by the same operator is beyond what this crate can see, so

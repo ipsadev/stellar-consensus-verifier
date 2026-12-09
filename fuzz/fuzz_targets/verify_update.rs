@@ -5,7 +5,9 @@ use std::sync::OnceLock;
 use libfuzzer_sys::fuzz_target;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
-use stellar_consensus_verifier::verify::{verify_update, TrustRoot, UpdateEvidence};
+use stellar_consensus_verifier::verify::{
+    verify_update, TrustRoot, UpdateEvidence, MIN_TRUST_ROOT_ENTRIES,
+};
 
 #[derive(Deserialize)]
 struct Router {
@@ -79,9 +81,12 @@ fuzz_target!(|data: &[u8]| {
 
     let fingerprint: [u8; 32] = Sha256::digest(&baseline.trust_root_xdr).into();
 
-    let Ok(trust_root) = TrustRoot::from_pinned(&baseline.trust_root_xdr, &fingerprint, 3) else {
-        return;
-    };
+    let trust_root = TrustRoot::from_pinned(
+        &baseline.trust_root_xdr,
+        &fingerprint,
+        MIN_TRUST_ROOT_ENTRIES,
+    )
+    .expect("the baseline trust root clears the floor");
 
     let _ = verify_update(
         &trust_root,

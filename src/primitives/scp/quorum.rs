@@ -140,8 +140,11 @@ impl QuorumSet {
         Ok(())
     }
 
-    /// The entries you count as orgs at the top level: a bare validator or a
-    /// nested group each count as one.
+    /// How many entries the top level names: a bare validator and a nested
+    /// group each count as one.
+    ///
+    /// A quorum set does not say who runs a node, so this counts entries, not
+    /// independent operators. See `SECURITY.md`.
     pub fn top_level_entries(&self) -> usize {
         self.validators.len() + self.inner_sets.len()
     }
@@ -154,10 +157,9 @@ impl QuorumSet {
     /// Byzantine entries. `2-of-3` shares one and survives none; `5-of-7`
     /// shares three and survives two.
     ///
-    /// It is checked at the top level only, because the entries there are the
-    /// operators you trust and an operator's internal threshold is its own
-    /// business. Real tier-1 roots run entries below two thirds internally. See
-    /// `SECURITY.md`.
+    /// It is checked at the top level only: a nested entry's own threshold is
+    /// its own business, and real tier-one roots run entries below two thirds
+    /// internally. See `SECURITY.md`.
     pub fn top_level_meets_two_thirds(&self) -> bool {
         u64::from(self.threshold) * 3 >= self.top_level_entries() as u64 * 2
     }

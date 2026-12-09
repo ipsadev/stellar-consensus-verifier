@@ -289,7 +289,7 @@ checksum = "77549399552de45a898a580c1b41d445bf730df867cc44e6c0233bbc4b8329de"
 
 [[package]]
 name = "stellar-consensus-verifier"
-version = "2.2.0"
+version = "3.0.0"
 dependencies = [
  "ed25519-dalek",
  "sha2",

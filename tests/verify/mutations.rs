@@ -3,7 +3,7 @@ use sha2::{Digest, Sha256};
 use stellar_consensus_verifier::{
     error::ScpError,
     primitives::stellar::header::LedgerHeader,
-    verify::{verify_update, TrustRoot, UpdateEvidence},
+    verify::{verify_update, TrustRoot, UpdateEvidence, MIN_TRUST_ROOT_ENTRIES},
 };
 
 #[derive(Deserialize)]
@@ -78,7 +78,8 @@ impl Evidence {
 
     fn run(&self) -> Result<(), ScpError> {
         let fingerprint: [u8; 32] = Sha256::digest(&self.trust_root_xdr).into();
-        let root = TrustRoot::from_pinned(&self.trust_root_xdr, &fingerprint, 3)?;
+        let root =
+            TrustRoot::from_pinned(&self.trust_root_xdr, &fingerprint, MIN_TRUST_ROOT_ENTRIES)?;
 
         verify_update(
             &root,

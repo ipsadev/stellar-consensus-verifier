@@ -12,7 +12,7 @@ All notable changes to this crate are recorded here. It follows semantic version
 
 ### Added
 
-- `MIN_TRUST_ROOT_ENTRIES`, the floor every client of this crate inherits, set to 3: enough for the testnet tier-one root, with mainnet's at ten.
+- `MIN_TRUST_ROOT_ENTRIES`, the floor every client of this crate inherits, set to 3: enough for the testnet tier-one root, where mainnet's tier-one roots run seven to ten entries.
 - Errors `TrustRootThresholdBelowTwoThirds`, `TrustRootTooFewEntries` and `TrustRootFloorTooLow`.
 
 ### Documentation

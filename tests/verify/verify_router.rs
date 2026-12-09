@@ -6,7 +6,7 @@ use stellar_consensus_verifier::{
     verify::{
         authenticate, bind_header, bind_successor, confirmed_value, verify_consensus,
         verify_header, verify_router_root, verify_update, walk_back, AuthenticatedHeader,
-        ConfirmedValue, TrustRoot, UpdateEvidence,
+        ConfirmedValue, TrustRoot, UpdateEvidence, MIN_TRUST_ROOT_ENTRIES,
     },
 };
 
@@ -79,7 +79,8 @@ fn trust_root(fx: &Fixture) -> TrustRoot {
     let xdr = unhex(&fx.local_quorum_set);
     let fingerprint: [u8; 32] = Sha256::digest(&xdr).into();
 
-    TrustRoot::from_pinned(&xdr, &fingerprint, 3).expect("pinned sound trust root")
+    TrustRoot::from_pinned(&xdr, &fingerprint, MIN_TRUST_ROOT_ENTRIES)
+        .expect("pinned sound trust root")
 }
 
 fn successor_value(fx: &Fixture, nid: &[u8; 32], local: &TrustRoot) -> ConfirmedValue {
@@ -302,7 +303,8 @@ fn bind_successor_rejects_a_successor_from_another_network() {
     let mn_nid = h32(&mn.network_id);
     let mn_xdr = unhex(&mn.local_quorum_set);
     let mn_fingerprint: [u8; 32] = Sha256::digest(&mn_xdr).into();
-    let mn_root = TrustRoot::from_pinned(&mn_xdr, &mn_fingerprint, 3).expect("mainnet trust root");
+    let mn_root = TrustRoot::from_pinned(&mn_xdr, &mn_fingerprint, MIN_TRUST_ROOT_ENTRIES)
+        .expect("mainnet trust root");
 
     let mainnet_bound = verify_header(
         &mn_nid,
