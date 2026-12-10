@@ -1,6 +1,6 @@
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
-use stellar_consensus_verifier::verify::{verify_header, TrustRoot};
+use stellar_consensus_verifier::verify::{verify_header, TrustRoot, MIN_TRUST_ROOT_ENTRIES};
 
 #[derive(Deserialize)]
 struct Fixture {
@@ -38,7 +38,8 @@ fn a_real_mainnet_ledger_authenticates_and_value_binds() {
 
     let local_xdr = unhex(&fx.local_quorum_set);
     let fingerprint: [u8; 32] = Sha256::digest(&local_xdr).into();
-    let root = TrustRoot::from_pinned(&local_xdr, &fingerprint).expect("pinned sound trust root");
+    let root = TrustRoot::from_pinned(&local_xdr, &fingerprint, MIN_TRUST_ROOT_ENTRIES)
+        .expect("pinned sound trust root");
 
     let bound = verify_header(
         &nid,

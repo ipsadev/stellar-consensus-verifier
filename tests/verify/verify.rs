@@ -2,7 +2,7 @@ use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use stellar_consensus_verifier::{
     error::ScpError,
-    verify::{verify_consensus, verify_header, TrustRoot},
+    verify::{verify_consensus, verify_header, TrustRoot, MIN_TRUST_ROOT_ENTRIES},
 };
 
 const LIVE_PASSPHRASE: &str = "Public Global Stellar Network ; September 2015";
@@ -69,7 +69,7 @@ fn trust_root(slot: &Slot) -> Result<TrustRoot, ScpError> {
     let xdr = unhex(&slot.local_quorum_set);
     let fingerprint: [u8; 32] = Sha256::digest(&xdr).into();
 
-    TrustRoot::from_pinned(&xdr, &fingerprint)
+    TrustRoot::from_pinned(&xdr, &fingerprint, MIN_TRUST_ROOT_ENTRIES)
 }
 
 fn header_for(slot: &Slot) -> Option<Vec<u8>> {
@@ -203,7 +203,7 @@ fn from_pinned_refuses_a_quorum_set_that_is_not_the_pinned_one() {
         .expect("a BFT-sound slot");
 
     let xdr = unhex(&slot.local_quorum_set);
-    let err = TrustRoot::from_pinned(&xdr, &[0u8; 32])
+    let err = TrustRoot::from_pinned(&xdr, &[0u8; 32], MIN_TRUST_ROOT_ENTRIES)
         .expect_err("a quorum set that does not match the pinned fingerprint is refused");
 
     assert_eq!(err, ScpError::TrustRootFingerprintMismatch);

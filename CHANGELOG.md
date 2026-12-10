@@ -2,6 +2,23 @@
 
 All notable changes to this crate are recorded here. It follows semantic versioning: a major bump signals breaking API changes.
 
+## 3.0.0
+
+### Changed
+
+- `TrustRoot::from_pinned` takes a third argument, `min_entries`, and enforces a trust-root floor on top of stellar-core's strict-majority sanity: the top-level threshold must be at least two thirds of its entries, and the top level must name at least `MIN_TRUST_ROOT_ENTRIES` of them. The floor is the crate's, not the caller's: `min_entries` may raise it, and a value below `MIN_TRUST_ROOT_ENTRIES` is refused with `TrustRootFloorTooLow` rather than quietly raised, so a 1-of-1 root cannot be pinned whatever the caller passes (ibc-contracts audit c3, d3: a 1-of-1 root passed before). The floor is top-level only, since real tier-one roots run entries below two thirds internally (mainnet has `3-of-5` entries inside its `5-of-7` root). `check_sane`, which mirrors stellar-core's `isQuorumSetSane`, is unchanged.
+- `QuorumSet::top_level_orgs` is now `top_level_entries`. It counts bare validators and nested sets the same way and cannot tell which are run by the same operator, so the old name claimed more than the crate can see. Grouping nodes by operator before pinning them is the caller's job.
+- `top_level_meets_two_thirds` does its arithmetic in `u64`. It is public and can run on a set that has not been through `check_sane`, where `threshold * 3` could overflow a 32-bit `usize` on `wasm32`.
+
+### Added
+
+- `MIN_TRUST_ROOT_ENTRIES`, the floor every client of this crate inherits, set to 3: enough for the testnet tier-one root, where mainnet's tier-one roots run seven to ten entries.
+- Errors `TrustRootThresholdBelowTwoThirds`, `TrustRootTooFewEntries` and `TrustRootFloorTooLow`.
+
+### Documentation
+
+- `SECURITY.md` describes the floor and its limits. Two quorums of a `t`-of-`n` set share `2t - n` entries, so the set survives `2t - n - 1` Byzantine ones: the check admits the exact boundary, and `2-of-3` shares one entry and survives none. An earlier draft of this section claimed two thirds alone stops a single equivocating entry, which is not true at the boundary.
+
 ## 2.3.0
 
 ### Changed

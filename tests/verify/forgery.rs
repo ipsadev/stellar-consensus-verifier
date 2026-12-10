@@ -3,7 +3,7 @@ use sha2::{Digest, Sha256};
 use stellar_consensus_verifier::{
     error::ScpError,
     primitives::stellar::header::LedgerHeader,
-    verify::{bind_successor, verify_consensus, verify_header, TrustRoot},
+    verify::{bind_successor, verify_consensus, verify_header, TrustRoot, MIN_TRUST_ROOT_ENTRIES},
 };
 
 #[derive(Deserialize)]
@@ -48,7 +48,7 @@ fn a_forged_header_is_not_authenticated_by_its_successor() {
     let nid = h32(&fx.network_id);
     let local_xdr = unhex(&fx.local_quorum_set);
     let fingerprint: [u8; 32] = Sha256::digest(&local_xdr).into();
-    let local = TrustRoot::from_pinned(&local_xdr, &fingerprint).unwrap();
+    let local = TrustRoot::from_pinned(&local_xdr, &fingerprint, MIN_TRUST_ROOT_ENTRIES).unwrap();
     let r = &fx.router;
 
     let mut header_n = unhex(&r.header);

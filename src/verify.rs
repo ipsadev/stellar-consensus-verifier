@@ -68,15 +68,34 @@ impl ConfirmedValue {
     }
 }
 
+/// The fewest top-level entries a pinned trust root may name.
+///
+/// Below this a root does not distribute trust at all, so every client of this
+/// crate inherits the floor whatever it asks for: `min_entries` may raise it and
+/// [`ScpError::TrustRootFloorTooLow`] refuses anything lower. Three lets the
+/// testnet tier-one root through; mainnet's tier-one roots run seven to ten
+/// entries, depending on the root.
+///
+/// An entry is a bare validator or a nested set, counted the same way. Which
+/// entries are run by the same operator is beyond what this crate can see, so
+/// grouping nodes by operator before pinning them is the caller's job.
+pub const MIN_TRUST_ROOT_ENTRIES: usize = 3;
+
 /// The validators you trust, pinned by fingerprint.
 ///
 /// Taking a quorum set straight from the evidence is the classic mistake: the
 /// evidence is pledged by the same validators whose signatures are being checked.
 /// `from_pinned` forces you to commit out of band to the fingerprint of the set
 /// you trust and refuses anything else, so a quorum set read from the evidence
-/// cannot reach the verifier by accident. It also checks every level of the set
-/// has a strict-majority threshold, which makes any two slices intersect but
-/// does not make them intersect in an honest validator; see `SECURITY.md`.
+/// cannot reach the verifier by accident. On top of stellar-core's own sanity
+/// (a strict majority at every level, which only makes two slices intersect) it
+/// holds a trust-root floor: the top level needs at least a two-thirds
+/// threshold over its entries, which makes two quorums share `2t - n` of them,
+/// and at least [`MIN_TRUST_ROOT_ENTRIES`] entries, raised by `min_entries`
+/// when the caller asks for more. A floor below the minimum is refused rather
+/// than quietly raised, so a 1-of-1 root cannot be pinned whatever the caller
+/// passes. The floor is top-level because an operator's internal threshold is
+/// its own business. See `SECURITY.md`.
 #[derive(Clone, Debug)]
 pub struct TrustRoot {
     quorum_set: QuorumSet,
@@ -84,7 +103,18 @@ pub struct TrustRoot {
 }
 
 impl TrustRoot {
-    pub fn from_pinned(quorum_set_xdr: &[u8], expected_fingerprint: &[u8; 32]) -> Result<Self> {
+    pub fn from_pinned(
+        quorum_set_xdr: &[u8],
+        expected_fingerprint: &[u8; 32],
+        min_entries: usize,
+    ) -> Result<Self> {
+        if min_entries < MIN_TRUST_ROOT_ENTRIES {
+            return Err(ScpError::TrustRootFloorTooLow {
+                asked: min_entries,
+                least: MIN_TRUST_ROOT_ENTRIES,
+            });
+        }
+
         let fingerprint = QuorumSet::hash(quorum_set_xdr);
 
         if &fingerprint != expected_fingerprint {
@@ -94,6 +124,22 @@ impl TrustRoot {
         let quorum_set = QuorumSet::decode(quorum_set_xdr)?;
 
         quorum_set.check_sane(true)?;
+
+        let entries = quorum_set.top_level_entries();
+
+        if !quorum_set.top_level_meets_two_thirds() {
+            return Err(ScpError::TrustRootThresholdBelowTwoThirds {
+                threshold: quorum_set.threshold,
+                entries,
+            });
+        }
+
+        if entries < min_entries {
+            return Err(ScpError::TrustRootTooFewEntries {
+                have: entries,
+                need: min_entries,
+            });
+        }
 
         Ok(Self {
             quorum_set,

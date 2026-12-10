@@ -140,6 +140,30 @@ impl QuorumSet {
         Ok(())
     }
 
+    /// How many entries the top level names: a bare validator and a nested
+    /// group each count as one.
+    ///
+    /// A quorum set does not say who runs a node, so this counts entries, not
+    /// independent operators. See `SECURITY.md`.
+    pub fn top_level_entries(&self) -> usize {
+        self.validators.len() + self.inner_sets.len()
+    }
+
+    /// Whether the top-level threshold is at least two thirds of its entries.
+    ///
+    /// `check_sane` demands a strict majority, which only makes two quorums
+    /// share one entry. Two thirds raises that overlap: two quorums of a
+    /// `t`-of-`n` set share `2t - n` entries, so the set survives `2t - n - 1`
+    /// Byzantine entries. `2-of-3` shares one and survives none; `5-of-7`
+    /// shares three and survives two.
+    ///
+    /// It is checked at the top level only: a nested entry's own threshold is
+    /// its own business, and real tier-one roots run entries below two thirds
+    /// internally. See `SECURITY.md`.
+    pub fn top_level_meets_two_thirds(&self) -> bool {
+        u64::from(self.threshold) * 3 >= self.top_level_entries() as u64 * 2
+    }
+
     /// Hashes a quorum set, so a validator's claim about which one it runs can be
     /// checked against the bytes supplied.
     pub fn hash(bytes: &[u8]) -> [u8; 32] {

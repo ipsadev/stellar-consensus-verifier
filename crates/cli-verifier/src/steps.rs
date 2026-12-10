@@ -17,7 +17,7 @@ use stellar_consensus_verifier::{
             txset,
         },
     },
-    verify::{self, TrustRoot, UpdateEvidence},
+    verify::{self, TrustRoot, UpdateEvidence, MIN_TRUST_ROOT_ENTRIES},
 };
 
 use crate::error::VerifyError;
@@ -82,11 +82,10 @@ impl QuorumConfig {
 
         let fingerprint: [u8; 32] = Sha256::digest(bytes).into();
 
-        let trust_root = TrustRoot::from_pinned(bytes, &fingerprint).map_err(|error| {
-            VerifyError::InsaneQuorumSet {
+        let trust_root = TrustRoot::from_pinned(bytes, &fingerprint, MIN_TRUST_ROOT_ENTRIES)
+            .map_err(|error| VerifyError::InsaneQuorumSet {
                 detail: error.to_string(),
-            }
-        })?;
+            })?;
 
         Ok(Self {
             local,
